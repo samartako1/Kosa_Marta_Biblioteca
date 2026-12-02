@@ -4,6 +4,7 @@ namespace Biblioteca.Models;
 
 public class Book
 {
+    public bool IsFeatured { get; set; }
     public int ID { get; set; }
     public string Title { get; set; } = "";
     public int Year { get; set; }
