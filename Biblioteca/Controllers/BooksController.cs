@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Biblioteca.Models;
+using Biblioteca.Data;
 
 public class BooksController : Controller
 {
@@ -15,7 +16,12 @@ public class BooksController : Controller
     // GET: BOOKS
     public async Task<IActionResult> Index()    
     {
-        return View(await _context.Book.ToListAsync());
+        var rows = await _context.Book
+        .Select(b => new BookRow(b.Title,
+            b.Author != null ? b.Author.FirstName + " " + b.Author.LastName : "(gol)",
+            b.Orders.Count))
+        .ToListAsync();
+        return View(rows);
     }
 
     // GET: BOOKS/Details/5
@@ -47,7 +53,7 @@ public class BooksController : Controller
     // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("ID,Title,Author,Price,GenreID,Genre")] Book book)
+    public async Task<IActionResult> Create([Bind("ID,Title,Year,Price,Description,AuthorID,Author,GenreID,Genre,Orders,Publishers")] Book book)
     {
         if (ModelState.IsValid)
         {
@@ -79,7 +85,7 @@ public class BooksController : Controller
     // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int? id, [Bind("ID,Title,Author,Price,GenreID,Genre")] Book book)
+    public async Task<IActionResult> Edit(int? id, [Bind("ID,Title,Year,Price,Description,AuthorID,Author,GenreID,Genre,Orders,Publishers")] Book book)
     {
         if (id != book.ID)
         {
