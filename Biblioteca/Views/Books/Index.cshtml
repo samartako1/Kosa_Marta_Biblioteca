@@ -1,67 +1,68 @@
-@model Biblioteca.Models.PaginatedList<Biblioteca.Models.BookListItem>
-@{ ViewData["Title"] = "Catalog"; }
-<h1>Catalog</h1>
-<p><a asp-action="Create">Carte nouă</a></p>
+@model IEnumerable<Biblioteca.Models.BookRow>
 
-<form asp-action="Index" method="get" class="mb-3">
-    Titlu:
-    <input type="text" name="searchString" value="@ViewData["CurrentFilter"]" />
-    Autor:
-    <select name="authorId" asp-items="ViewBag.AuthorID">
-        <option value="">-- Toți autorii --</option>
-    </select>
-    <button type="submit" class="btn btn-primary btn-sm">Filtrează</button>
-    <a asp-action="Index">Toată lista</a>
+@{
+    ViewData["Title"] = "Catalog";
+}
+
+<h1>Catalog</h1>
+
+<p>
+    <a asp-action="Create" class="btn btn-primary">Carte nouă</a>
+</p>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="Caută titlu sau autor..." />
+    </div>
+    <div class="col-md-3">
+        <select name="genreId" asp-items="ViewBag.Genres" class="form-select">
+            <option value="">-- Toate genurile --</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="sort" class="form-select">
+            <option value="">Titlu (A-Z)</option>
+            <option value="orders" selected="@(ViewBag.Sort == "orders")">Cele mai comandate</option>
+            <option value="author" selected="@(ViewBag.Sort == "author")">Autor</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-outline-secondary w-100">Filtrează</button>
+    </div>
 </form>
 
-<table class="table">
+<table class="table table-striped">
     <thead>
         <tr>
-            <th><a asp-action="Index" asp-route-sortOrder="@ViewData["TitleSortParm"]"
-                   asp-route-currentFilter="@ViewData["CurrentFilter"]"
-                   asp-route-authorId="@ViewData["CurrentAuthor"]">Titlu</a></th>
-            <th><a asp-action="Index" asp-route-sortOrder="@ViewData["AuthorSortParm"]"
-                   asp-route-currentFilter="@ViewData["CurrentFilter"]"
-                   asp-route-authorId="@ViewData["CurrentAuthor"]">Autor</a></th>
-            <th>Gen</th>
-            <th><a asp-action="Index" asp-route-sortOrder="@ViewData["PriceSortParm"]"
-                   asp-route-currentFilter="@ViewData["CurrentFilter"]"
-                   asp-route-authorId="@ViewData["CurrentAuthor"]">Preț</a></th>
+            <th>Titlu</th>
+            <th>Autor</th>
             <th>Comenzi</th>
-            <th></th>
+            <th>Acțiuni</th>
         </tr>
     </thead>
     <tbody>
-    @foreach (var item in Model)
-    {
+@foreach (var item in Model) {
         <tr>
-            <td>@item.Title</td>
+            <td>
+                @item.Title
+                @if (item.IsFeatured)
+                {
+                    <span class="badge bg-warning text-dark ms-1">Recomandată</span>
+                }
+            </td>
             <td>@item.Author</td>
-            <td>@item.Genre</td>
-            <td>@item.Price.ToString("0.00")</td>
             <td>@item.Orders</td>
             <td>
-                <a asp-action="Edit" asp-route-id="@item.ID">Edit</a> |
-                <a asp-action="Details" asp-route-id="@item.ID">Details</a> |
-                <a asp-action="Delete" asp-route-id="@item.ID">Delete</a>
+                <form asp-action="ToggleFeatured" asp-route-id="@item.ID" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-sm @(item.IsFeatured ? "btn-warning" : "btn-outline-warning")">
+                        @(item.IsFeatured ? "★ Recomandată" : "☆ Recomandă")
+                    </button>
+                </form>
+                <a asp-action="Edit" asp-route-id="@item.ID" class="btn btn-sm btn-outline-primary">Edit</a>
+                <a asp-action="Details" asp-route-id="@item.ID" class="btn btn-sm btn-outline-info">Details</a>
+                <a asp-action="Delete" asp-route-id="@item.ID" class="btn btn-sm btn-outline-danger">Delete</a>
             </td>
         </tr>
-    }
+}
     </tbody>
 </table>
-
-@{
-    var prevDisabled = Model.HasPreviousPage ? "" : "disabled";
-    var nextDisabled = Model.HasNextPage ? "" : "disabled";
-}
-<a asp-action="Index" asp-route-sortOrder="@ViewData["CurrentSort"]"
-   asp-route-pageNumber="@(Model.PageIndex - 1)"
-   asp-route-currentFilter="@ViewData["CurrentFilter"]"
-   asp-route-authorId="@ViewData["CurrentAuthor"]"
-   class="btn btn-outline-primary @prevDisabled">Înapoi</a>
-<a asp-action="Index" asp-route-sortOrder="@ViewData["CurrentSort"]"
-   asp-route-pageNumber="@(Model.PageIndex + 1)"
-   asp-route-currentFilter="@ViewData["CurrentFilter"]"
-   asp-route-authorId="@ViewData["CurrentAuthor"]"
-   class="btn btn-outline-primary @nextDisabled">Înainte</a>
-<span class="ms-2">Pagina @Model.PageIndex din @Model.TotalPages</span>

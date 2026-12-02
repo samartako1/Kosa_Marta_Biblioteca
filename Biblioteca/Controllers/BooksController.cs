@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -9,73 +10,65 @@ namespace Biblioteca.Controllers;
 public class BooksController : Controller
 {
     private readonly BibliotecaContext _context;
+    private readonly ILogger<BooksController> _logger;
 
-    public BooksController(BibliotecaContext context)
+    public BooksController(BibliotecaContext context, ILogger<BooksController> logger)
     {
         _context = context;
+        _logger = logger;
     }
 
-    public async Task<IActionResult> Index(string sortOrder, string currentFilter, string searchString, int? authorId, int? pageNumber)
+    // GET: Books (Keresés + Szűrés + Rendezés + Projekció)
+    public async Task<IActionResult> Index(string? search, int? genreId, string? sort)
     {
-        ViewData["CurrentSort"] = sortOrder;
-        ViewData["TitleSortParm"] = sortOrder == "title" ? "title_desc" : "title";
-        ViewData["AuthorSortParm"] = sortOrder == "author" ? "author_desc" : "author";
-        ViewData["PriceSortParm"] = sortOrder == "price" ? "price_desc" : "price";
-        ViewData["YearSortParm"] = string.IsNullOrEmpty(sortOrder) ? "year_asc" : "";
+        var sw = Stopwatch.StartNew();
 
-        if (searchString != null)
+        var query = _context.Book.AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+            query = query.Where(b => b.Title.Contains(search) || (b.Author != null && (b.Author.FirstName + " " + b.Author.LastName).Contains(search)));
+
+        if (genreId.HasValue)
+            query = query.Where(b => b.GenreID == genreId);
+
+        query = sort switch
         {
-            pageNumber = 1;
-        }
-        else
-        {
-            searchString = currentFilter;
-        }
-
-        ViewData["CurrentFilter"] = searchString;
-        ViewData["CurrentAuthor"] = authorId;
-
-        ViewData["AuthorID"] = new SelectList(
-            _context.Author.OrderBy(a => a.LastName).Select(a => new { a.ID, FullName = a.FirstName + " " + a.LastName }),
-            "ID", "FullName", authorId);
-
-        var books = _context.Book.AsNoTracking().AsQueryable();
-
-        if (!string.IsNullOrEmpty(searchString))
-        {
-            books = books.Where(b => b.Title.Contains(searchString));
-        }
-
-        if (authorId.HasValue)
-        {
-            books = books.Where(b => b.AuthorID == authorId.Value);
-        }
-
-        books = sortOrder switch
-        {
-            "title" => books.OrderBy(b => b.Title),
-            "title_desc" => books.OrderByDescending(b => b.Title),
-            "author" => books.OrderBy(b => b.Author.LastName).ThenBy(b => b.Author.FirstName),
-            "author_desc" => books.OrderByDescending(b => b.Author.LastName).ThenByDescending(b => b.Author.FirstName),
-            "price" => books.OrderBy(b => b.Price),
-            "price_desc" => books.OrderByDescending(b => b.Price),
-            "year_asc" => books.OrderBy(b => b.Year),
-            _ => books.OrderByDescending(b => b.Year)
+            "orders" => query.OrderByDescending(b => b.Orders.Count),
+            "author" => query.OrderBy(b => b.Author != null ? b.Author.LastName : ""),
+            _ => query.OrderBy(b => b.Title)
         };
 
-        var projected = books.Select(b => new BookListItem(
-            b.ID,
-            b.Title,
-            b.Author.FirstName + " " + b.Author.LastName,
-            b.Genre != null ? b.Genre.Name : "",
-            b.Price,
-            b.Orders.Count()
-        ));
+        ViewBag.Genres = new SelectList(await _context.Genre.OrderBy(g => g.Name).ToListAsync(), "ID", "Name", genreId);
+        ViewBag.Search = search;
+        ViewBag.Sort = sort;
 
-        int pageSize = 9;
-        return View(await PaginatedList<BookListItem>.CreateAsync(projected, pageNumber ?? 1, pageSize));
+        var rows = await query
+            .Select(b => new BookRow(
+                b.ID,
+                b.Title,
+                b.Author != null ? b.Author.FirstName + " " + b.Author.LastName : "(gol)",
+                b.Orders.Count,
+                b.IsFeatured))
+            .ToListAsync();
+
+        _logger.LogInformation("Index: {Ms} ms", sw.ElapsedMilliseconds);
+        return View(rows);
     }
 
+    // POST: Books/ToggleFeatured/5 (Misiunea 3 egyéni funkció)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleFeatured(int id)
+    {
+        var book = await _context.Book.FindAsync(id);
+        if (book == null) return NotFound();
+
+        book.IsFeatured = !book.IsFeatured;
+        await _context.SaveChangesAsync();
+        return RedirectToAction(nameof(Index));
+    }
+
+    // GET: Books/Details/5
     public async Task<IActionResult> Details(int? id)
     {
         if (id == null) return NotFound();
@@ -83,41 +76,37 @@ public class BooksController : Controller
         var book = await _context.Book
             .Include(b => b.Author)
             .Include(b => b.Genre)
-            .Include(b => b.Orders)
-                .ThenInclude(o => o.Customer)
             .FirstOrDefaultAsync(m => m.ID == id);
-
         if (book == null) return NotFound();
 
         return View(book);
     }
 
+    // GET: Books/Create
     public IActionResult Create()
     {
-        ViewData["AuthorID"] = new SelectList(_context.Author.Select(a => new { a.ID, FullName = a.FirstName + " " + a.LastName }), "ID", "FullName");
-        ViewData["ID"] = new SelectList(_context.Genre, "ID", "Name");
+        ViewData["AuthorID"] = new SelectList(_context.Author, "ID", "FullName");
+        ViewData["GenreID"] = new SelectList(_context.Genre, "ID", "Name");
         return View();
     }
 
+    // POST: Books/Create
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("ID,Title,AuthorID,ID,Price,Year")] Book book)
+    public async Task<IActionResult> Create([Bind("ID,Title,Year,Price,Description,AuthorID,GenreID")] Book book)
     {
-        ModelState.Remove("Author");
-        ModelState.Remove("Genre");
-        ModelState.Remove("Orders");
-
         if (ModelState.IsValid)
         {
             _context.Add(book);
             await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
         }
-        ViewData["AuthorID"] = new SelectList(_context.Author.Select(a => new { a.ID, FullName = a.FirstName + " " + a.LastName }), "ID", "FullName", book.AuthorID);
-        ViewData["ID"] = new SelectList(_context.Genre, "ID", "Name", book.ID);
+        ViewData["AuthorID"] = new SelectList(_context.Author, "ID", "FullName", book.AuthorID);
+        ViewData["GenreID"] = new SelectList(_context.Genre, "ID", "Name", book.GenreID);
         return View(book);
     }
 
+    // GET: Books/Edit/5
     public async Task<IActionResult> Edit(int? id)
     {
         if (id == null) return NotFound();
@@ -125,32 +114,50 @@ public class BooksController : Controller
         var book = await _context.Book.FindAsync(id);
         if (book == null) return NotFound();
 
-        ViewData["AuthorID"] = new SelectList(_context.Author.Select(a => new { a.ID, FullName = a.FirstName + " " + a.LastName }), "ID", "FullName", book.AuthorID);
-        ViewData["ID"] = new SelectList(_context.Genre, "ID", "Name", book.ID);
-        return View(book);
+        var vm = new BookEditViewModel
+        {
+            ID = book.ID,
+            Title = book.Title,
+            Year = book.Year,
+            Price = book.Price,
+            Description = book.Description,
+            AuthorID = book.AuthorID,
+            GenreID = book.GenreID
+        };
+        ViewData["AuthorID"] = new SelectList(_context.Author, "ID", "FullName", book.AuthorID);
+        ViewData["GenreID"] = new SelectList(_context.Genre, "ID", "Name", book.GenreID);
+        return View(vm);
     }
 
+    // POST: Books/Edit/5
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, [Bind("ID,Title,AuthorID,ID,Price,Year")] Book book)
+    public async Task<IActionResult> Edit(int id, BookEditViewModel vm)
     {
-        if (id != book.ID) return NotFound();
+        if (id != vm.ID) return NotFound();
 
-        ModelState.Remove("Author");
-        ModelState.Remove("Genre");
-        ModelState.Remove("Orders");
-
-        if (ModelState.IsValid)
+        if (!ModelState.IsValid)
         {
-            _context.Update(book);
-            await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(Index));
+            ViewData["AuthorID"] = new SelectList(_context.Author, "ID", "FullName", vm.AuthorID);
+            ViewData["GenreID"] = new SelectList(_context.Genre, "ID", "Name", vm.GenreID);
+            return View(vm);
         }
-        ViewData["AuthorID"] = new SelectList(_context.Author.Select(a => new { a.ID, FullName = a.FirstName + " " + a.LastName }), "ID", "FullName", book.AuthorID);
-        ViewData["ID"] = new SelectList(_context.Genre, "ID", "Name", book.ID);
-        return View(book);
+
+        var book = await _context.Book.FindAsync(id);
+        if (book is null) return NotFound();
+
+        book.Title = vm.Title;
+        book.Year = vm.Year;
+        book.Price = vm.Price;
+        book.Description = vm.Description;
+        book.AuthorID = vm.AuthorID;
+        book.GenreID = vm.GenreID;
+
+        await _context.SaveChangesAsync();
+        return RedirectToAction(nameof(Index));
     }
 
+    // GET: Books/Delete/5
     public async Task<IActionResult> Delete(int? id)
     {
         if (id == null) return NotFound();
@@ -164,6 +171,7 @@ public class BooksController : Controller
         return View(book);
     }
 
+    // POST: Books/Delete/5
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteConfirmed(int id)
