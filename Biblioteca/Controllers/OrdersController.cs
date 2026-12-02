@@ -1,8 +1,10 @@
-
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
-using Biblioteca.Models;
 using Biblioteca.Data;
+using Biblioteca.Models;
+
+namespace Biblioteca.Controllers;
 
 public class OrdersController : Controller
 {
@@ -13,138 +15,110 @@ public class OrdersController : Controller
         _context = context;
     }
 
-    // GET: ORDERS
-    public async Task<IActionResult> Index()    
+    public async Task<IActionResult> Index(int? customerId)
     {
-        return View(await _context.Order.ToListAsync());
+        ViewData["CustomerID"] = new SelectList(_context.Customer.OrderBy(c => c.Name), "CustomerID", "Name", customerId);
+
+        var orders = _context.Order
+            .Include(o => o.Book)
+            .Include(o => o.Customer)
+            .AsQueryable();
+
+        if (customerId.HasValue)
+            orders = orders.Where(o => o.CustomerID == customerId.Value);
+
+        return View(await orders.OrderByDescending(o => o.OrderDate).ToListAsync());
     }
 
-    // GET: ORDERS/Details/5
-    public async Task<IActionResult> Details(int? orderid)
+    public async Task<IActionResult> Details(int? id)
     {
-        if (orderid == null)
-        {
-            return NotFound();
-        }
+        if (id == null) return NotFound();
 
         var order = await _context.Order
-            .FirstOrDefaultAsync(m => m.OrderID == orderid);
-        if (order == null)
-        {
-            return NotFound();
-        }
+            .Include(o => o.Book)
+            .Include(o => o.Customer)
+            .FirstOrDefaultAsync(m => m.OrderID == id);
+        if (order == null) return NotFound();
 
         return View(order);
     }
 
-    // GET: ORDERS/Create
     public IActionResult Create()
     {
-        return View();
+        ViewData["BookID"] = new SelectList(_context.Book.OrderBy(b => b.Title), "ID", "Title");
+        ViewData["CustomerID"] = new SelectList(_context.Customer.OrderBy(c => c.Name), "CustomerID", "Name");
+        return View(new Order { OrderDate = DateTime.Today });
     }
 
-    // POST: ORDERS/Create
-    // To protect from overposting attacks, enable the specific properties you want to bind to.
-    // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("OrderID,CustomerID,BookID,OrderDate,Customer,Book")] Order order)
+    public async Task<IActionResult> Create([Bind("CustomerID,BookID,OrderDate")] Order order)
     {
+        ModelState.Remove("Customer");
+        ModelState.Remove("Book");
         if (ModelState.IsValid)
         {
             _context.Add(order);
             await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
         }
+        ViewData["BookID"] = new SelectList(_context.Book.OrderBy(b => b.Title), "ID", "Title", order.BookID);
+        ViewData["CustomerID"] = new SelectList(_context.Customer.OrderBy(c => c.Name), "CustomerID", "Name", order.CustomerID);
         return View(order);
     }
 
-    // GET: ORDERS/Edit/5
-    public async Task<IActionResult> Edit(int? orderid)
+    public async Task<IActionResult> Edit(int? id)
     {
-        if (orderid == null)
-        {
-            return NotFound();
-        }
+        if (id == null) return NotFound();
 
-        var order = await _context.Order.FindAsync(orderid);
-        if (order == null)
-        {
-            return NotFound();
-        }
+        var order = await _context.Order.FindAsync(id);
+        if (order == null) return NotFound();
+
+        ViewData["BookID"] = new SelectList(_context.Book.OrderBy(b => b.Title), "ID", "Title", order.BookID);
+        ViewData["CustomerID"] = new SelectList(_context.Customer.OrderBy(c => c.Name), "CustomerID", "Name", order.CustomerID);
         return View(order);
     }
 
-    // POST: ORDERS/Edit/5
-    // To protect from overposting attacks, enable the specific properties you want to bind to.
-    // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int? orderid, [Bind("OrderID,CustomerID,BookID,OrderDate,Customer,Book")] Order order)
+    public async Task<IActionResult> Edit(int id, [Bind("OrderID,CustomerID,BookID,OrderDate")] Order order)
     {
-        if (orderid != order.OrderID)
-        {
-            return NotFound();
-        }
+        if (id != order.OrderID) return NotFound();
 
+        ModelState.Remove("Customer");
+        ModelState.Remove("Book");
         if (ModelState.IsValid)
         {
-            try
-            {
-                _context.Update(order);
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!OrderExists(order.OrderID))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
-            }
+            _context.Update(order);
+            await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
         }
+        ViewData["BookID"] = new SelectList(_context.Book.OrderBy(b => b.Title), "ID", "Title", order.BookID);
+        ViewData["CustomerID"] = new SelectList(_context.Customer.OrderBy(c => c.Name), "CustomerID", "Name", order.CustomerID);
         return View(order);
     }
 
-    // GET: ORDERS/Delete/5
-    public async Task<IActionResult> Delete(int? orderid)
+    public async Task<IActionResult> Delete(int? id)
     {
-        if (orderid == null)
-        {
-            return NotFound();
-        }
+        if (id == null) return NotFound();
 
         var order = await _context.Order
-            .FirstOrDefaultAsync(m => m.OrderID == orderid);
-        if (order == null)
-        {
-            return NotFound();
-        }
+            .Include(o => o.Book)
+            .Include(o => o.Customer)
+            .FirstOrDefaultAsync(m => m.OrderID == id);
+        if (order == null) return NotFound();
 
         return View(order);
     }
 
-    // POST: ORDERS/Delete/5
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteConfirmed(int? orderid)
+    public async Task<IActionResult> DeleteConfirmed(int id)
     {
-        var order = await _context.Order.FindAsync(orderid);
-        if (order != null)
-        {
-            _context.Order.Remove(order);
-        }
+        var order = await _context.Order.FindAsync(id);
+        if (order != null) _context.Order.Remove(order);
 
         await _context.SaveChangesAsync();
         return RedirectToAction(nameof(Index));
-    }
-
-    private bool OrderExists(int? orderid)
-    {
-        return _context.Order.Any(e => e.OrderID == orderid);
     }
 }
