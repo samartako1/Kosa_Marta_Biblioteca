@@ -1,3 +1,6 @@
+using Microsoft.Extensions.ML;
+using Biblioteca.Models;
+using Biblioteca.Data;
 using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("BibliotecaContext") ?? throw new InvalidOperationException("Connection string 'BibliotecaContext' not found.");
@@ -6,7 +9,20 @@ builder.Services.AddDbContext<BibliotecaContext>(options => options.UseSqlServer
 
 builder.Services.AddControllersWithViews();
 
+builder.Services
+    .AddPredictionEnginePool<BookRating, BookRatingPrediction>()
+    .FromFile(modelName: "BookRecommender",
+              filePath: "MLModels/BookRecommender.zip",
+              watchForChanges: true);
+
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<BibliotecaContext>();
+    db.Database.Migrate();
+    LibrarySeed.Seed(db);
+}
 
 if (!app.Environment.IsDevelopment())
 {
