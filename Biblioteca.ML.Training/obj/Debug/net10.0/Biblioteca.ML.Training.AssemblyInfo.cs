@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Biblioteca.ML.Training")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+436887b7e490d39ee78fa15d5b4097f893ef5bea")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+bf8a68f2ca3e44572a61fdb09130ebcf20ca3701")]
 [assembly: System.Reflection.AssemblyProductAttribute("Biblioteca.ML.Training")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Biblioteca.ML.Training")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
