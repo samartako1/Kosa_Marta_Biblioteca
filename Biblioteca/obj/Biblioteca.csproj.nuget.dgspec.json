@@ -84,6 +84,10 @@
               "target": "Package",
               "version": "[0.24.0, )"
             },
+            "ModelContextProtocol.AspNetCore": {
+              "target": "Package",
+              "version": "[2.4.1, )"
+            },
             "OllamaSharp": {
               "target": "Package",
               "version": "[5.5.2, )"
