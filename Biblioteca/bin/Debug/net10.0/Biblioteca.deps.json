@@ -8,6 +8,7 @@
     ".NETCoreApp,Version=v10.0": {
       "Biblioteca/1.0.0": {
         "dependencies": {
+          "CommunityToolkit.VectorData.InMemory": "1.0.1",
           "Grpc.AspNetCore": "2.85.0",
           "Microsoft.AspNetCore.OpenApi": "10.0.0",
           "Microsoft.EntityFrameworkCore.Design": "10.0.15",
@@ -45,6 +46,19 @@
           "lib/net8.0/Azure.Identity.dll": {
             "assemblyVersion": "1.17.1.0",
             "fileVersion": "1.1700.125.56903"
+          }
+        }
+      },
+      "CommunityToolkit.VectorData.InMemory/1.0.1": {
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "10.11.0",
+          "Microsoft.Extensions.VectorData.Abstractions": "10.8.2",
+          "System.Numerics.Tensors": "10.0.10"
+        },
+        "runtime": {
+          "lib/net10.0/CommunityToolkit.VectorData.InMemory.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
           }
         }
       },
@@ -629,6 +643,17 @@
           "lib/netstandard2.0/Microsoft.Extensions.ML.dll": {
             "assemblyVersion": "1.0.0.0",
             "fileVersion": "6.0.26.55901"
+          }
+        }
+      },
+      "Microsoft.Extensions.VectorData.Abstractions/10.8.2": {
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "10.11.0"
+        },
+        "runtime": {
+          "lib/net10.0/Microsoft.Extensions.VectorData.Abstractions.dll": {
+            "assemblyVersion": "10.8.0.0",
+            "fileVersion": "10.800.226.37303"
           }
         }
       },
@@ -1235,6 +1260,13 @@
       "path": "azure.identity/1.17.1",
       "hashPath": "azure.identity.1.17.1.nupkg.sha512"
     },
+    "CommunityToolkit.VectorData.InMemory/1.0.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-vsal3mLLG4DEr/PFC3SXTIfvKs1579tqP3nLU/cXxsO7qy6ZEx22vmfaxpoQBgruiMywmzZmC7kClEaeCIHwtw==",
+      "path": "communitytoolkit.vectordata.inmemory/1.0.1",
+      "hashPath": "communitytoolkit.vectordata.inmemory.1.0.1.nupkg.sha512"
+    },
     "Google.Protobuf/3.36.2": {
       "type": "package",
       "serviceable": true,
@@ -1430,6 +1462,13 @@
       "sha512": "sha512-73Chr66q3tt35N7BRHNseI5TqdSfmsQuvXQnR1rGaiZZVxeT/Mgdeph1euIBUOabH4LIjSpsCq4/P2LjQBWdyA==",
       "path": "microsoft.extensions.ml/6.0.0",
       "hashPath": "microsoft.extensions.ml.6.0.0.nupkg.sha512"
+    },
+    "Microsoft.Extensions.VectorData.Abstractions/10.8.2": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-e4AkXSuZaslSXCZLWpqBgjBYafwOh/b3LQp+RWIiJrvFjJXM9VUYVHRbbxWQTDuMxKPKFADRch5Dy3EKmBCHkA==",
+      "path": "microsoft.extensions.vectordata.abstractions/10.8.2",
+      "hashPath": "microsoft.extensions.vectordata.abstractions.10.8.2.nupkg.sha512"
     },
     "Microsoft.Identity.Client/4.84.2": {
       "type": "package",

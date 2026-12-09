@@ -288,3 +288,5 @@ C:\Users\komar\source\repos\Biblioteca\Biblioteca\obj\Debug\net10.0\ref\Bibliote
 C:\Users\komar\source\repos\Biblioteca\Biblioteca\bin\Debug\net10.0\ModelContextProtocol.dll
 C:\Users\komar\source\repos\Biblioteca\Biblioteca\bin\Debug\net10.0\ModelContextProtocol.AspNetCore.dll
 C:\Users\komar\source\repos\Biblioteca\Biblioteca\bin\Debug\net10.0\ModelContextProtocol.Core.dll
+C:\Users\komar\source\repos\Biblioteca\Biblioteca\bin\Debug\net10.0\CommunityToolkit.VectorData.InMemory.dll
+C:\Users\komar\source\repos\Biblioteca\Biblioteca\bin\Debug\net10.0\Microsoft.Extensions.VectorData.Abstractions.dll
