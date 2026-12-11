@@ -3,6 +3,7 @@
 // 2 = agentul: Ollama + tool-urile MCP ale Bibliotecii
 // 3 = căutare în documente (search_documents), fără model: fragmentele și scorurile
 // 4 = NOU: evaluare pe eval.json (recall@1/3/5); scrie automat results/<configuratie>.json
+// 5 = PROIECT (#10): evaluare praguri de scor (precision & recall) pe eval_regulament.json
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using ModelContextProtocol.Client;
@@ -22,13 +23,58 @@ var transport = new HttpClientTransport(new HttpClientTransportOptions
 await using McpClient mcp = await McpClient.CreateAsync(transport);
 IList<McpClientTool> tools = await mcp.ListToolsAsync();
 
-Console.Write("1 Inspector; 2 Agent; 3 Căutare în documente; 4 Evaluare > ");
+Console.Write("1 Inspector; 2 Agent; 3 Căutare în documente; 4 Evaluare; 5 Praguri > ");
 switch (Console.ReadLine())
 {
     case "1": await Inspector(); break;
     case "3": await CautareDocumente(); break;
     case "4": await Evaluare(); break;
+    case "5": await EvaluarePraguri(); break;
     default: await Agent(); break;
+}
+
+// PROIECT (#10): Evaluarea pragurilor de scor pe toate cele 40 de întrebări din eval_regulament.json
+async Task EvaluarePraguri()
+{
+    var items = JsonSerializer.Deserialize<List<EvalItem>>(
+        File.ReadAllText("eval_regulament.json"),
+        new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [];
+
+    float[] praguri = [0.55f, 0.65f, 0.75f];
+    string[] numeConfig = ["C1 (prag = 0.55)", "C2 (prag = 0.65)", "C3 (prag = 0.75)"];
+
+    var rezultate = new List<(bool AreRaspuns, double TopScore)>();
+    foreach (var it in items)
+    {
+        CallToolResult r = await mcp.CallToolAsync("search_documents",
+            new Dictionary<string, object?> { ["query"] = it.Question, ["source"] = "regulament", ["top"] = 1 });
+
+        double firstScore = 0;
+        foreach (var block in r.Content.OfType<TextContentBlock>())
+        {
+            using var doc = JsonDocument.Parse(block.Text);
+            var firstHit = doc.RootElement.EnumerateArray().FirstOrDefault();
+            if (firstHit.ValueKind != JsonValueKind.Undefined)
+                firstScore = Camp(firstHit, "score").GetDouble();
+        }
+
+        bool areRaspuns = !string.IsNullOrWhiteSpace(it.Expected);
+        rezultate.Add((areRaspuns, firstScore));
+    }
+
+    Console.WriteLine();
+    for (int i = 0; i < praguri.Length; i++)
+    {
+        float prag = praguri[i];
+        int tp = rezultate.Count(x => x.AreRaspuns && x.TopScore >= prag);
+        int fp = rezultate.Count(x => !x.AreRaspuns && x.TopScore >= prag);
+        int fn = rezultate.Count(x => x.AreRaspuns && x.TopScore < prag);
+
+        double precision = (tp + fp) == 0 ? 0 : (double)tp / (tp + fp);
+        double recall = (tp + fn) == 0 ? 0 : (double)tp / (tp + fn);
+
+        Console.WriteLine($"{numeConfig[i]}: Precision = {precision:F2} ({precision * 100:F0}%), Recall = {recall:F2} ({recall * 100:F0}%) [TP={tp}, FP={fp}, FN={fn}]");
+    }
 }
 
 // I8 
@@ -71,9 +117,6 @@ static JsonElement Camp(JsonElement e, string name) =>
     e.EnumerateObject().First(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)).Value;
 
 // Î8 · instrumentul comun de evaluare (folosit în proiect)
-// eval.json (lângă Program.cs, Copy to Output Directory = Copy if newer):
-// [ { "question": "...", "source": "regulament", "expected": "6. Întârzieri și penalități" }, ... ]
-// expected = începutul titlului fragmentului așteptat, ca în rezultatele search_documents.
 async Task Evaluare()
 {
     Console.Write("Numele configurației (de ex. C1-sectiuni): ");
@@ -142,7 +185,6 @@ static string GitCommit()
     catch { return "necunoscut"; }
 }
 
-
 // M1
 async Task Inspector()
 {
@@ -209,6 +251,6 @@ async Task Agent()
     }
 }
 
-// tipurile folosite de opțiunea 4 (declarațiile de tip stau după instrucțiunile de nivel superior)
+// tipurile folosite de opțiunea 4 și 5 (declarațiile de tip stau după instrucțiunile de nivel superior)
 record EvalItem(string Question, string? Source, string Expected);
 record EvalRow(string Question, string Expected, int Place, double FirstScore);
