@@ -11,11 +11,13 @@ public class BooksController : Controller
 {
     private readonly BibliotecaContext _context;
     private readonly ILogger<BooksController> _logger;
+    private readonly DocumentIndex _index;
 
-    public BooksController(BibliotecaContext context, ILogger<BooksController> logger)
+    public BooksController(BibliotecaContext context, ILogger<BooksController> logger, DocumentIndex index)
     {
         _context = context;
         _logger = logger;
+        _index = index;
     }
 
     // GET: Books (Keresés + Szűrés + Rendezés + Projekció)
@@ -99,6 +101,7 @@ public class BooksController : Controller
         {
             _context.Add(book);
             await _context.SaveChangesAsync();
+            await _index.IndexBookAsync(_context, book.ID);
             return RedirectToAction(nameof(Index));
         }
         ViewData["AuthorID"] = new SelectList(_context.Author, "ID", "FullName", book.AuthorID);
@@ -154,6 +157,7 @@ public class BooksController : Controller
         book.GenreID = vm.GenreID;
 
         await _context.SaveChangesAsync();
+        await _index.IndexBookAsync(_context, book.ID);
         return RedirectToAction(nameof(Index));
     }
 
@@ -180,6 +184,7 @@ public class BooksController : Controller
         if (book != null) _context.Book.Remove(book);
 
         await _context.SaveChangesAsync();
+        await _index.RemoveBookAsync(id);
         return RedirectToAction(nameof(Index));
     }
 }
